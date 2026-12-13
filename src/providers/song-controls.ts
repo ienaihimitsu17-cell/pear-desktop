@@ -146,6 +146,8 @@ export const getSongControls = (win: BrowserWindow) => {
         });
         win.webContents.send('peard:search', query, params, continuation);
       }),
+    playItem: (videoId?: string, playlistId?: string, params?: string) =>
+      win.webContents.send('peard:play-item', videoId, playlistId, params),
     browse: (browseId?: string, params?: string, continuation?: string) =>
       new Promise<unknown>((resolve) => {
         // Correlate replies so concurrent browse calls don't swap results.

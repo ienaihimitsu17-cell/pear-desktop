@@ -12,6 +12,7 @@ import { API_VERSION } from '../api-version';
 import {
   AddSongToQueueSchema,
   BrowseSchema,
+  PlaySchema,
   GoBackSchema,
   GoForwardScheme,
   MoveSongInQueueSchema,
@@ -595,6 +596,31 @@ const routes = {
       },
     },
   }),
+  playItem: createRoute({
+    method: 'post',
+    path: `/api/${API_VERSION}/play-item`,
+    summary: 'play a song, album or playlist',
+    description:
+      'Starts playback the way clicking an item in YouTube Music does: a videoId starts that song (with its radio), a playlistId plays an album or playlist.',
+    request: {
+      body: {
+        description: 'videoId and/or playlistId',
+        content: {
+          'application/json': {
+            schema: PlaySchema,
+          },
+        },
+      },
+    },
+    responses: {
+      204: {
+        description: 'Success',
+      },
+      400: {
+        description: 'Neither videoId nor playlistId given',
+      },
+    },
+  }),
 };
 
 type PromiseOrValue<T> = T | Promise<T>;
@@ -909,5 +935,18 @@ export const register = (
 
     ctx.status(200);
     return ctx.json((response ?? {}) as object);
+  });
+
+  app.openapi(routes.playItem, (ctx) => {
+    const { videoId, playlistId, params } = ctx.req.valid('json');
+    if (!videoId && !playlistId) {
+      ctx.status(400);
+      return ctx.body(null);
+    }
+
+    controller.playItem(videoId, playlistId, params);
+
+    ctx.status(204);
+    return ctx.body(null);
   });
 };

@@ -10,3 +10,10 @@ export const BrowseSchema = z.object({
   params: z.string().optional(),
   continuation: z.string().optional(),
 });
+
+/** Start playback like clicking an item in YouTube Music (song radio, album, playlist). */
+export const PlaySchema = z.object({
+  videoId: z.string().optional(),
+  playlistId: z.string().optional(),
+  params: z.string().optional(),
+});

@@ -282,6 +282,31 @@ async function onApiLoaded() {
   });
 
   window.ipcRenderer.on(
+    'peard:play-item',
+    (_, videoId?: string, playlistId?: string, params?: string) => {
+      const app = document.querySelector<MusicPlayerAppElement>('ytmusic-app');
+      if (!app) return;
+
+      // Same navigation the page performs when an item is clicked.
+      app.dispatchEvent(
+        new CustomEvent('yt-navigate', {
+          bubbles: true,
+          composed: true,
+          detail: {
+            endpoint: {
+              watchEndpoint: {
+                ...(videoId ? { videoId } : {}),
+                ...(playlistId ? { playlistId } : {}),
+                ...(params ? { params } : {}),
+              },
+            },
+          },
+        }),
+      );
+    },
+  );
+
+  window.ipcRenderer.on(
     'peard:browse',
     async (
       _,
