@@ -335,6 +335,58 @@ async function onApiLoaded() {
   );
 
   window.ipcRenderer.on(
+    'peard:innertube',
+    async (_, requestId: string, endpoint: string, body: object) => {
+      const app = document.querySelector<MusicPlayerAppElement>('ytmusic-app');
+      // Only the read-only endpoints the API server exposes.
+      if (!app || endpoint !== 'next') {
+        window.ipcRenderer.send('peard:innertube-results', requestId, null);
+        return;
+      }
+
+      try {
+        const result = await app.networkManager.fetch<unknown, object>(
+          `/${endpoint}`,
+          body,
+        );
+        window.ipcRenderer.send('peard:innertube-results', requestId, result);
+      } catch (error) {
+        console.error('[api-server] innertube request failed', error);
+        window.ipcRenderer.send('peard:innertube-results', requestId, null);
+      }
+    },
+  );
+
+  // Filter chips above the up-next list (All / Familiar / Discover ...).
+  const queueChipElements = () =>
+    Array.from(
+      document.querySelectorAll<HTMLElement>(
+        'ytmusic-player-page ytmusic-chip-cloud-chip-renderer',
+      ),
+    ).filter((chip) => (chip.textContent ?? '').trim().length > 0);
+
+  window.ipcRenderer.on('peard:get-queue-chips', () => {
+    const chips = queueChipElements().map((chip) => ({
+      text: (chip.textContent ?? '').trim().replace(/\s+/g, ' '),
+      selected:
+        chip.hasAttribute('is-selected') ||
+        chip.getAttribute('aria-selected') === 'true' ||
+        chip.classList.contains('iron-selected') ||
+        chip.getAttribute('chip-style') === 'STYLE_PRIMARY',
+    }));
+    window.ipcRenderer.send('peard:queue-chips-response', chips);
+  });
+
+  window.ipcRenderer.on('peard:select-queue-chip', (_, index: number) => {
+    const chip = queueChipElements()[index];
+    if (!chip) return;
+    (
+      chip.querySelector<HTMLElement>('a, button, #button, yt-formatted-string') ??
+      chip
+    ).click();
+  });
+
+  window.ipcRenderer.on(
     'peard:search',
     async (_, query: string, params?: string, continuation?: string) => {
       const app = document.querySelector<MusicPlayerAppElement>('ytmusic-app');

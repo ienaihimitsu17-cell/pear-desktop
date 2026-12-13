@@ -12,6 +12,8 @@ import { API_VERSION } from '../api-version';
 import {
   AddSongToQueueSchema,
   BrowseSchema,
+  NextSchema,
+  QueueChipSchema,
   PlaySchema,
   GoBackSchema,
   GoForwardScheme,
@@ -607,6 +609,75 @@ const routes = {
       },
     },
   }),
+  watchNext: createRoute({
+    method: 'post',
+    path: `/api/${API_VERSION}/watch-next`,
+    summary: 'watch-next data for a song',
+    description:
+      'Runs a YouTube Music "next" request with the signed-in session: up-next items, filter chips and the related tab browse id. Returns the raw response.',
+    request: {
+      body: {
+        description: 'videoId and/or playlistId, optional params',
+        content: {
+          'application/json': {
+            schema: NextSchema,
+          },
+        },
+      },
+    },
+    responses: {
+      200: {
+        description: 'Success',
+        content: {
+          'application/json': {
+            schema: z.object({}),
+          },
+        },
+      },
+      400: {
+        description: 'Neither videoId nor playlistId given',
+      },
+    },
+  }),
+  queueChips: createRoute({
+    method: 'get',
+    path: `/api/${API_VERSION}/queue-chips`,
+    summary: 'up-next filter chips',
+    description: 'Lists the filter chips shown above the up-next list (for example All / Familiar / Discover).',
+    responses: {
+      200: {
+        description: 'Success',
+        content: {
+          'application/json': {
+            schema: z.object({
+              chips: z.array(z.object({ text: z.string(), selected: z.boolean() })),
+            }),
+          },
+        },
+      },
+    },
+  }),
+  selectQueueChip: createRoute({
+    method: 'post',
+    path: `/api/${API_VERSION}/queue-chips`,
+    summary: 'select an up-next filter chip',
+    description: 'Clicks the up-next filter chip at the given position, like doing it in YouTube Music.',
+    request: {
+      body: {
+        description: 'chip position',
+        content: {
+          'application/json': {
+            schema: QueueChipSchema,
+          },
+        },
+      },
+    },
+    responses: {
+      204: {
+        description: 'Success',
+      },
+    },
+  }),
   playItem: createRoute({
     method: 'post',
     path: `/api/${API_VERSION}/play-item`,
@@ -963,6 +1034,36 @@ export const register = (
 
     controller.playItem(videoId, playlistId, params);
 
+    ctx.status(204);
+    return ctx.body(null);
+  });
+
+  app.openapi(routes.watchNext, async (ctx) => {
+    const { videoId, playlistId, params } = ctx.req.valid('json');
+    if (!videoId && !playlistId) {
+      ctx.status(400);
+      return ctx.body(null);
+    }
+
+    const response = await controller.innertube('next', {
+      ...(videoId ? { videoId } : {}),
+      ...(playlistId ? { playlistId } : {}),
+      ...(params ? { params } : {}),
+    });
+
+    ctx.status(200);
+    return ctx.json((response ?? {}) as object);
+  });
+
+  app.openapi(routes.queueChips, async (ctx) => {
+    const chips = await controller.getQueueChips();
+    ctx.status(200);
+    return ctx.json({ chips });
+  });
+
+  app.openapi(routes.selectQueueChip, (ctx) => {
+    const { index } = ctx.req.valid('json');
+    controller.selectQueueChip(index);
     ctx.status(204);
     return ctx.body(null);
   });

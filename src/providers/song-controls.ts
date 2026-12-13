@@ -148,6 +148,41 @@ export const getSongControls = (win: BrowserWindow) => {
       }),
     playItem: (videoId?: string, playlistId?: string, params?: string) =>
       win.webContents.send('peard:play-item', videoId, playlistId, params),
+    innertube: (endpoint: 'next', body: Record<string, string>) =>
+      new Promise<unknown>((resolve) => {
+        const requestId = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+        const timeout = setTimeout(() => {
+          ipcMain.removeListener('peard:innertube-results', onResult);
+          resolve(null);
+        }, 15_000);
+        const onResult = (_: unknown, id: string, result: unknown) => {
+          if (id !== requestId) return;
+          clearTimeout(timeout);
+          ipcMain.removeListener('peard:innertube-results', onResult);
+          resolve(result);
+        };
+        ipcMain.on('peard:innertube-results', onResult);
+        win.webContents.send('peard:innertube', requestId, endpoint, body);
+      }),
+    getQueueChips: () =>
+      new Promise<{ text: string; selected: boolean }[]>((resolve) => {
+        const timeout = setTimeout(() => {
+          ipcMain.removeListener('peard:queue-chips-response', onResult);
+          resolve([]);
+        }, 5_000);
+        const onResult = (
+          _: unknown,
+          chips: { text: string; selected: boolean }[],
+        ) => {
+          clearTimeout(timeout);
+          ipcMain.removeListener('peard:queue-chips-response', onResult);
+          resolve(Array.isArray(chips) ? chips : []);
+        };
+        ipcMain.on('peard:queue-chips-response', onResult);
+        win.webContents.send('peard:get-queue-chips');
+      }),
+    selectQueueChip: (index: number) =>
+      win.webContents.send('peard:select-queue-chip', index),
     browse: (browseId?: string, params?: string, continuation?: string) =>
       new Promise<unknown>((resolve) => {
         // Correlate replies so concurrent browse calls don't swap results.

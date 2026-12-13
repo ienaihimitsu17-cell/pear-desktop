@@ -17,3 +17,15 @@ export const PlaySchema = z.object({
   playlistId: z.string().optional(),
   params: z.string().optional(),
 });
+
+/** "Next" (watch) request: the up-next list, its filter chips and the related tab for a song. */
+export const NextSchema = z.object({
+  videoId: z.string().optional(),
+  playlistId: z.string().optional(),
+  params: z.string().optional(),
+});
+
+/** Pick one of the up-next filter chips (All / Familiar / Discover ...) by position. */
+export const QueueChipSchema = z.object({
+  index: z.number().int().min(0),
+});
