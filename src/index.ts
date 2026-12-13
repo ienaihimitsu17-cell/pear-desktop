@@ -490,7 +490,8 @@ async function createMainWindow() {
   });
 
   win.once('ready-to-show', () => {
-    if (config.get('options.appVisible')) {
+    // `--hidden`: started in the background by BetterLyrics; launching again shows the window.
+    if (config.get('options.appVisible') && !process.argv.includes('--hidden')) {
       win.show();
     }
   });
