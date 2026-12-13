@@ -322,10 +322,25 @@ async function onApiLoaded() {
       }
 
       try {
-        const result = await app.networkManager.fetch<
+        let result = await app.networkManager.fetch<
           unknown,
           { browseId?: string; params?: string; continuation?: string }
         >('/browse', { browseId, params, continuation });
+
+        // Older section-list continuations are only accepted in the query string.
+        const hasMore = (value: unknown) =>
+          !!value &&
+          typeof value === 'object' &&
+          ('continuationContents' in value ||
+            'onResponseReceivedActions' in value ||
+            'contents' in value);
+        if (continuation && !hasMore(result)) {
+          const token = encodeURIComponent(continuation);
+          result = await app.networkManager.fetch<unknown, object>(
+            `/browse?ctoken=${token}&continuation=${token}&type=next`,
+            {},
+          );
+        }
         window.ipcRenderer.send('peard:browse-results', requestId, result);
       } catch (error) {
         console.error('[api-server] browse failed', error);
