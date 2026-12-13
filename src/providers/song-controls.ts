@@ -146,5 +146,28 @@ export const getSongControls = (win: BrowserWindow) => {
         });
         win.webContents.send('peard:search', query, params, continuation);
       }),
+    browse: (browseId?: string, params?: string, continuation?: string) =>
+      new Promise<unknown>((resolve) => {
+        // Correlate replies so concurrent browse calls don't swap results.
+        const requestId = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+        const timeout = setTimeout(() => {
+          ipcMain.removeListener('peard:browse-results', onResult);
+          resolve(null);
+        }, 15_000);
+        const onResult = (_: unknown, id: string, result: unknown) => {
+          if (id !== requestId) return;
+          clearTimeout(timeout);
+          ipcMain.removeListener('peard:browse-results', onResult);
+          resolve(result);
+        };
+        ipcMain.on('peard:browse-results', onResult);
+        win.webContents.send(
+          'peard:browse',
+          requestId,
+          browseId,
+          params,
+          continuation,
+        );
+      }),
   };
 };

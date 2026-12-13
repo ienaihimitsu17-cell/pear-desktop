@@ -11,6 +11,7 @@ import {
 import { API_VERSION } from '../api-version';
 import {
   AddSongToQueueSchema,
+  BrowseSchema,
   GoBackSchema,
   GoForwardScheme,
   MoveSongInQueueSchema,
@@ -564,6 +565,35 @@ const routes = {
         },
       },
     },
+  }),  browse: createRoute({
+    method: 'post',
+    path: `/api/${API_VERSION}/browse`,
+    summary: 'browse YouTube Music',
+    description:
+      'Runs a YouTube Music browse request with the signed-in session (home feed: FEmusic_home, liked songs: VLLM, library playlists: FEmusic_liked_playlists, a playlist: VL<playlistId>). Returns the raw response.',
+    request: {
+      body: {
+        description: 'browse id, params and/or continuation token',
+        content: {
+          'application/json': {
+            schema: BrowseSchema,
+          },
+        },
+      },
+    },
+    responses: {
+      200: {
+        description: 'Success',
+        content: {
+          'application/json': {
+            schema: z.object({}),
+          },
+        },
+      },
+      400: {
+        description: 'Neither browseId nor continuation given',
+      },
+    },
   }),
 };
 
@@ -866,5 +896,18 @@ export const register = (
 
     ctx.status(200);
     return ctx.json(response as object);
+  });
+
+  app.openapi(routes.browse, async (ctx) => {
+    const { browseId, params, continuation } = ctx.req.valid('json');
+    if (!browseId && !continuation) {
+      ctx.status(400);
+      return ctx.body(null);
+    }
+
+    const response = await controller.browse(browseId, params, continuation);
+
+    ctx.status(200);
+    return ctx.json((response ?? {}) as object);
   });
 };

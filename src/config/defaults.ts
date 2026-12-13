@@ -54,7 +54,8 @@ export const defaultConfig: DefaultConfig = {
   'options': {
     tray: false,
     appVisible: true,
-    autoUpdates: true,
+    // Personal fork: the upstream updater would replace this build with the original app.
+    autoUpdates: false,
     alwaysOnTop: false,
     hideMenu: false,
     hideMenuWarned: false,

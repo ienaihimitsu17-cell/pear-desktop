@@ -811,7 +811,9 @@ app.whenReady().then(async () => {
     openAtLogin: config.get('options.startAtLogin'),
   });
 
-  if (!is.dev() && config.get('options.autoUpdates')) {
+  // Personal fork: never offer the upstream release, it would replace this build.
+  const isPersonalBuild = true;
+  if (!is.dev() && !isPersonalBuild && config.get('options.autoUpdates')) {
     const updateTimeout = setTimeout(() => {
       electronUpdater.autoUpdater.checkForUpdatesAndNotify();
       clearTimeout(updateTimeout);

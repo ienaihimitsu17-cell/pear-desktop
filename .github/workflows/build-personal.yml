@@ -1,0 +1,52 @@
+name: Personal Windows build
+
+# Builds a Windows installer for this personal fork (adds the API server "browse" endpoint
+# used by the BetterLyrics music panel). The upstream release workflow is skipped in forks.
+
+on:
+  push:
+    branches: [ master ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  NODE_VERSION: "24.x"
+
+jobs:
+  windows:
+    if: github.repository != 'pear-devs/pear-desktop'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12
+          run_install: false
+
+      - name: Setup NodeJS
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build
+        run: pnpm build
+
+      - name: Package (NSIS installer, x64)
+        run: pnpm electron-builder --win nsis:x64 -p never
+
+      - name: Upload installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: Pear-Personal-${{ github.run_number }}
+          path: |
+            pack/*.exe
+          if-no-files-found: error
+          retention-days: 14

@@ -13,7 +13,8 @@ jobs:
   build:
     permissions:
       contents: write
-    if: github.event.pull_request.draft == false
+    # Personal fork: the multi-platform release build only runs upstream (see build-personal.yml).
+    if: github.repository == 'pear-devs/pear-desktop' && github.event.pull_request.draft == false
     name: Build Pear Desktop
     runs-on: ${{ matrix.os }}
     strategy:

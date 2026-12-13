@@ -282,6 +282,34 @@ async function onApiLoaded() {
   });
 
   window.ipcRenderer.on(
+    'peard:browse',
+    async (
+      _,
+      requestId: string,
+      browseId?: string,
+      params?: string,
+      continuation?: string,
+    ) => {
+      const app = document.querySelector<MusicPlayerAppElement>('ytmusic-app');
+      if (!app) {
+        window.ipcRenderer.send('peard:browse-results', requestId, null);
+        return;
+      }
+
+      try {
+        const result = await app.networkManager.fetch<
+          unknown,
+          { browseId?: string; params?: string; continuation?: string }
+        >('/browse', { browseId, params, continuation });
+        window.ipcRenderer.send('peard:browse-results', requestId, result);
+      } catch (error) {
+        console.error('[api-server] browse failed', error);
+        window.ipcRenderer.send('peard:browse-results', requestId, null);
+      }
+    },
+  );
+
+  window.ipcRenderer.on(
     'peard:search',
     async (_, query: string, params?: string, continuation?: string) => {
       const app = document.querySelector<MusicPlayerAppElement>('ytmusic-app');
