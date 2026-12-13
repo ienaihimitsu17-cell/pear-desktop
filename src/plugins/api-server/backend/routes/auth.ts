@@ -49,8 +49,16 @@ export const register = (
     const config = await getConfig();
     const { id } = ctx.req.param();
 
+    const remoteAddress = getConnInfo(ctx).remote.address ?? '';
+    const isLocalRequest = ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(
+      remoteAddress,
+    );
+
     if (config.authorizedClients.includes(id)) {
       // SKIP CHECK
+    } else if (isLocalRequest) {
+      // Personal fork: requests from this PC (BetterLyrics) are allowed without a dialog,
+      // so the app can stay hidden. Other machines still have to be approved.
     } else if (config.authStrategy === AuthStrategy.AUTH_AT_FIRST) {
       const result = await dialog.showMessageBox({
         title: t('plugins.api-server.dialog.request.title'),

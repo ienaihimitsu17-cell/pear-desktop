@@ -1,5 +1,5 @@
 import { createRoute, z } from '@hono/zod-openapi';
-import { ipcMain } from 'electron';
+import { app as electronApp, ipcMain } from 'electron';
 
 import { getSongControls } from '@/providers/song-controls';
 import {
@@ -596,6 +596,17 @@ const routes = {
       },
     },
   }),
+  quit: createRoute({
+    method: 'post',
+    path: `/api/${API_VERSION}/quit`,
+    summary: 'quit the app',
+    description: 'Quits Pear (used when BetterLyrics, which started it in the background, exits).',
+    responses: {
+      204: {
+        description: 'Success',
+      },
+    },
+  }),
   playItem: createRoute({
     method: 'post',
     path: `/api/${API_VERSION}/play-item`,
@@ -935,6 +946,12 @@ export const register = (
 
     ctx.status(200);
     return ctx.json((response ?? {}) as object);
+  });
+
+  app.openapi(routes.quit, (ctx) => {
+    setTimeout(() => electronApp.quit(), 100);
+    ctx.status(204);
+    return ctx.body(null);
   });
 
   app.openapi(routes.playItem, (ctx) => {

@@ -17,8 +17,9 @@ export interface APIServerConfig {
 }
 
 export const defaultAPIServerConfig: APIServerConfig = {
-  enabled: false,
-  hostname: '0.0.0.0',
+  // Personal fork: on by default and reachable from this PC only (BetterLyrics talks to it).
+  enabled: true,
+  hostname: '127.0.0.1',
   port: 26538,
   authStrategy: AuthStrategy.AUTH_AT_FIRST,
   secret: Date.now().toString(36),
