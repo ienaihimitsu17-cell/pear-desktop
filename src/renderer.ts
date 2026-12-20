@@ -372,6 +372,65 @@ async function onApiLoaded() {
     },
   );
 
+  // Who is signed in to YouTube Music (for BetterLyrics/Flow's account status). Only the display name,
+  // handle and picture leave the page; nothing about cookies or tokens.
+  window.ipcRenderer.on('peard:account', async (_, requestId: string) => {
+    const send = (result: unknown) =>
+      window.ipcRenderer.send('peard:account-results', requestId, result);
+    const app = document.querySelector<MusicPlayerAppElement>('ytmusic-app');
+    const cfg = (
+      window as unknown as { ytcfg?: { get?: (key: string) => unknown } }
+    ).ytcfg;
+    const flag = cfg?.get?.('LOGGED_IN');
+    if (!app || typeof flag !== 'boolean') {
+      send({ state: 'unknown' });
+      return;
+    }
+    if (!flag) {
+      send({ state: 'signed-out' });
+      return;
+    }
+    try {
+      const menu = await app.networkManager.fetch<unknown, object>(
+        '/account/account_menu',
+        {},
+      );
+      const text = (v: unknown): string | undefined => {
+        const o = v as { simpleText?: string; runs?: { text?: string }[] } | undefined;
+        return o?.simpleText ?? o?.runs?.map((r) => r.text ?? '').join('') ?? undefined;
+      };
+      const header = (
+        menu as {
+          actions?: {
+            openPopupAction?: {
+              popup?: {
+                multiPageMenuRenderer?: {
+                  header?: { activeAccountHeaderRenderer?: Record<string, unknown> };
+                };
+              };
+            };
+          }[];
+        }
+      )?.actions?.[0]?.openPopupAction?.popup?.multiPageMenuRenderer?.header
+        ?.activeAccountHeaderRenderer;
+      const photos = (
+        header?.accountPhoto as { thumbnails?: { url?: string; width?: number }[] } | undefined
+      )?.thumbnails;
+      const photo = photos?.length
+        ? [...photos].sort((a, b) => (b.width ?? 0) - (a.width ?? 0))[0]?.url
+        : undefined;
+      send({
+        state: 'signed-in',
+        name: text(header?.accountName),
+        handle: text(header?.channelHandle),
+        photo,
+      });
+    } catch (error) {
+      console.error('[api-server] account menu failed', error);
+      send({ state: 'signed-in' });
+    }
+  });
+
   // Filter chips above the up-next list (All / Familiar / Discover ...).
   const queueChipElements = () =>
     Array.from(

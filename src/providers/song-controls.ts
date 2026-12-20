@@ -164,6 +164,22 @@ export const getSongControls = (win: BrowserWindow) => {
         ipcMain.on('peard:innertube-results', onResult);
         win.webContents.send('peard:innertube', requestId, endpoint, body);
       }),
+    account: () =>
+      new Promise<unknown>((resolve) => {
+        const requestId = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+        const timeout = setTimeout(() => {
+          ipcMain.removeListener('peard:account-results', onResult);
+          resolve(null);
+        }, 8_000);
+        const onResult = (_: unknown, id: string, result: unknown) => {
+          if (id !== requestId) return;
+          clearTimeout(timeout);
+          ipcMain.removeListener('peard:account-results', onResult);
+          resolve(result);
+        };
+        ipcMain.on('peard:account-results', onResult);
+        win.webContents.send('peard:account', requestId);
+      }),
     getQueueChips: () =>
       new Promise<{ text: string; selected: boolean }[]>((resolve) => {
         const timeout = setTimeout(() => {

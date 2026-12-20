@@ -598,6 +598,28 @@ const routes = {
       },
     },
   }),
+  account: createRoute({
+    method: 'get',
+    path: `/api/${API_VERSION}/account`,
+    summary: 'YouTube Music sign-in state',
+    description:
+      'Whether YouTube Music is signed in, and the account name, handle and picture shown in its account menu. state is "unknown" while the page is still loading.',
+    responses: {
+      200: {
+        description: 'Success',
+        content: {
+          'application/json': {
+            schema: z.object({
+              state: z.enum(['signed-in', 'signed-out', 'unknown']),
+              name: z.string().optional(),
+              handle: z.string().optional(),
+              photo: z.string().optional(),
+            }),
+          },
+        },
+      },
+    },
+  }),
   quit: createRoute({
     method: 'post',
     path: `/api/${API_VERSION}/quit`,
@@ -1017,6 +1039,26 @@ export const register = (
 
     ctx.status(200);
     return ctx.json((response ?? {}) as object);
+  });
+
+  app.openapi(routes.account, async (ctx) => {
+    const result = (await controller.account()) as {
+      state?: string;
+      name?: string;
+      handle?: string;
+      photo?: string;
+    } | null;
+    const state =
+      result?.state === 'signed-in' || result?.state === 'signed-out'
+        ? result.state
+        : 'unknown';
+    ctx.status(200);
+    return ctx.json({
+      state,
+      ...(state === 'signed-in' && result?.name ? { name: result.name } : {}),
+      ...(state === 'signed-in' && result?.handle ? { handle: result.handle } : {}),
+      ...(state === 'signed-in' && result?.photo ? { photo: result.photo } : {}),
+    } as { state: 'signed-in' | 'signed-out' | 'unknown'; name?: string; handle?: string; photo?: string });
   });
 
   app.openapi(routes.quit, (ctx) => {
