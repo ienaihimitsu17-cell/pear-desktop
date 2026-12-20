@@ -8,8 +8,9 @@ on:
     branches: [ master ]
   workflow_dispatch:
 
+# contents: write publishes the installer as a release that Flow's installer downloads.
 permissions:
-  contents: read
+  contents: write
 
 env:
   NODE_VERSION: "24.x"
@@ -41,6 +42,22 @@ jobs:
 
       - name: Package (NSIS installer, x64)
         run: pnpm electron-builder --win nsis:x64 -p never
+
+      - name: Publish release (Flow's installer fetches the latest one)
+        if: github.event_name == 'push'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $setup = Get-ChildItem pack -Filter "*Setup*.exe" | Where-Object { $_.Name -notlike '*uninstall*' } | Select-Object -First 1
+          if (-not $setup) { throw "installer not found" }
+          Copy-Item $setup.FullName pack/Pear-Personal-Setup.exe
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $tag = "personal-$version-${{ github.run_number }}"
+          gh release create $tag pack/Pear-Personal-Setup.exe --repo "${{ github.repository }}" --target "${{ github.sha }}" --title "Pear Personal $version (${{ github.run_number }})" --notes "Personal Windows build used by Flow (adds the local API endpoints Flow needs)." --latest
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $old = gh release list --repo "${{ github.repository }}" --limit 100 --json tagName --jq '.[].tagName' | Where-Object { $_ -like 'personal-*' } | Select-Object -Skip 5
+          foreach ($t in $old) { gh release delete $t --repo "${{ github.repository }}" --yes --cleanup-tag }
 
       - name: Upload installer
         uses: actions/upload-artifact@v4
