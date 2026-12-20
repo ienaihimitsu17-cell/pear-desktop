@@ -82,21 +82,16 @@ export const backend = createBackend<BackendType, APIServerConfig>({
   init(backendCtx) {
     this.app = new Hono();
 
-    this.app.use('*', cors());
-
-    // for web remote control
+    // Personal fork: the API is for desktop apps on this PC (Flow). A web page open in a browser on
+    // this PC also reaches 127.0.0.1, but the browser always adds an Origin header; desktop apps send
+    // none. Refuse every browser request (preflight included), so no page can take a token, read the
+    // library, control playback, or listen on the websocket.
     this.app.use('*', async (ctx, next) => {
-      ctx.header('Access-Control-Allow-Private-Network', 'true');
-      await next();
-    });
-
-    // The account routes are for the desktop app only: never reachable from a web page.
-    const desktopOnly: MiddlewareHandler = async (ctx, next) => {
       if (ctx.req.header('origin')) return ctx.body(null, 403);
       return await next();
-    };
-    this.app.use(`/api/${API_VERSION}/account`, desktopOnly);
-    this.app.use(`/api/${API_VERSION}/account/*`, desktopOnly);
+    });
+
+    this.app.use('*', cors());
 
     // middlewares
     const jwtGuard: MiddlewareHandler = async (ctx, next) => {
