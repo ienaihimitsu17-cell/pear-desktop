@@ -9,6 +9,7 @@ import {
 } from '@/types/datahost-get-state';
 
 import { API_VERSION } from '../api-version';
+import { isLoginWindowOpen, openLoginWindow, signOut } from '../login-window';
 import {
   AddSongToQueueSchema,
   BrowseSchema,
@@ -620,6 +621,45 @@ const routes = {
       },
     },
   }),
+  accountLogin: createRoute({
+    method: 'post',
+    path: `/api/${API_VERSION}/account/login`,
+    summary: 'open the sign-in window',
+    description:
+      'Opens a small sign-in window with the Google sign-in page in Pear\'s own session. It closes itself and reloads YouTube Music once signed in. chooseAccount opens the account chooser instead (switching accounts).',
+    request: {
+      body: {
+        required: false,
+        content: {
+          'application/json': {
+            schema: z.object({
+              chooseAccount: z.boolean().optional(),
+              theme: z.enum(['light', 'dark']).optional(),
+            }),
+          },
+        },
+      },
+    },
+    responses: { 204: { description: 'Opened' } },
+  }),
+  accountLoginState: createRoute({
+    method: 'get',
+    path: `/api/${API_VERSION}/account/login`,
+    summary: 'is the sign-in window open',
+    responses: {
+      200: {
+        description: 'Success',
+        content: { 'application/json': { schema: z.object({ open: z.boolean() }) } },
+      },
+    },
+  }),
+  accountLogout: createRoute({
+    method: 'post',
+    path: `/api/${API_VERSION}/account/logout`,
+    summary: 'sign YouTube Music out',
+    description: 'Removes Google and YouTube cookies from Pear\'s session and reloads YouTube Music.',
+    responses: { 204: { description: 'Signed out' } },
+  }),
   quit: createRoute({
     method: 'post',
     path: `/api/${API_VERSION}/quit`,
@@ -1059,6 +1099,36 @@ export const register = (
       ...(state === 'signed-in' && result?.handle ? { handle: result.handle } : {}),
       ...(state === 'signed-in' && result?.photo ? { photo: result.photo } : {}),
     } as { state: 'signed-in' | 'signed-out' | 'unknown'; name?: string; handle?: string; photo?: string });
+  });
+
+  app.openapi(routes.accountLogin, async (ctx) => {
+    let body: { chooseAccount?: boolean; theme?: 'light' | 'dark' } = {};
+    try {
+      body = (await ctx.req.json()) ?? {};
+    } catch {
+      /* no body */
+    }
+    openLoginWindow(
+      {
+        chooseAccount: body.chooseAccount === true,
+        theme: body.theme === 'light' ? 'light' : 'dark',
+      },
+      () => window.webContents.loadURL('https://music.youtube.com/'),
+    );
+    ctx.status(204);
+    return ctx.body(null);
+  });
+
+  app.openapi(routes.accountLoginState, (ctx) => {
+    ctx.status(200);
+    return ctx.json({ open: isLoginWindowOpen() });
+  });
+
+  app.openapi(routes.accountLogout, async (ctx) => {
+    await signOut();
+    await window.webContents.loadURL('https://music.youtube.com/').catch(() => {});
+    ctx.status(204);
+    return ctx.body(null);
   });
 
   app.openapi(routes.quit, (ctx) => {
