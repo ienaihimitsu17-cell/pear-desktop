@@ -9,7 +9,7 @@ import {
 } from '@/types/datahost-get-state';
 
 import { API_VERSION } from '../api-version';
-import { isLoginWindowOpen, openLoginWindow, signOut } from '../login-window';
+import { closeLoginWindow, isLoginWindowOpen, openLoginWindow, signOut } from '../login-window';
 import {
   AddSongToQueueSchema,
   BrowseSchema,
@@ -653,6 +653,12 @@ const routes = {
       },
     },
   }),
+  accountLoginClose: createRoute({
+    method: 'delete',
+    path: `/api/${API_VERSION}/account/login`,
+    summary: 'close the sign-in window',
+    responses: { 204: { description: 'Closed' } },
+  }),
   accountLogout: createRoute({
     method: 'post',
     path: `/api/${API_VERSION}/account/logout`,
@@ -1113,7 +1119,7 @@ export const register = (
         chooseAccount: body.chooseAccount === true,
         theme: body.theme === 'light' ? 'light' : 'dark',
       },
-      () => window.webContents.loadURL('https://music.youtube.com/'),
+      () => void window.webContents.loadURL('https://music.youtube.com/').catch(() => {}),
     );
     ctx.status(204);
     return ctx.body(null);
@@ -1124,9 +1130,16 @@ export const register = (
     return ctx.json({ open: isLoginWindowOpen() });
   });
 
+  app.openapi(routes.accountLoginClose, (ctx) => {
+    closeLoginWindow();
+    ctx.status(204);
+    return ctx.body(null);
+  });
+
   app.openapi(routes.accountLogout, async (ctx) => {
     await signOut();
-    await window.webContents.loadURL('https://music.youtube.com/').catch(() => {});
+    // Answer as soon as the cookies are gone; the reload can take a while on a slow network.
+    void window.webContents.loadURL('https://music.youtube.com/').catch(() => {});
     ctx.status(204);
     return ctx.body(null);
   });

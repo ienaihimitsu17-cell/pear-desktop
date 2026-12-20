@@ -29,15 +29,18 @@ const TOP = 108; // title bar + progress + address
 const BOTTOM = 50; // footer
 
 let current: BrowserWindow | null = null;
+let currentView: WebContentsView | null = null;
 
 export const isLoginWindowOpen = () => !!current && !current.isDestroyed();
 
-const isGoogle = (host: string) =>
-  host === 'accounts.google.com' ||
-  host.endsWith('.google.com') ||
-  host === 'google.com' ||
-  host.endsWith('.youtube.com') ||
-  host === 'youtube.com';
+/** Closes the sign-in window if it is open (the user chose "later" in Flow). */
+export const closeLoginWindow = () => {
+  if (current && !current.isDestroyed()) current.close();
+};
+
+// Only Google's own sign-in host gets the "official page" badge; other google.com hosts
+// (sites.google.com, …) can carry anyone's content.
+const isGoogle = (host: string) => host === 'accounts.google.com';
 
 const chrome = (theme: 'light' | 'dark') => `<!doctype html>
 <html lang="ko"><head><meta charset="utf-8">
@@ -97,6 +100,10 @@ export const openLoginWindow = (
   onSignedIn: () => void,
 ) => {
   if (current && !current.isDestroyed()) {
+    // Asked again while open: switch to the account chooser if that is what is wanted now.
+    if (options.chooseAccount && currentView && !currentView.webContents.isDestroyed()) {
+      void currentView.webContents.loadURL(CHOOSE_ACCOUNT).catch(() => {});
+    }
     current.show();
     current.focus();
     return;
@@ -137,6 +144,7 @@ export const openLoginWindow = (
       nodeIntegration: false,
     },
   });
+  currentView = view;
   view.webContents.setUserAgent(session.defaultSession.getUserAgent());
   view.setBorderRadius(14);
   view.setBackgroundColor('#ffffff');
@@ -182,12 +190,15 @@ export const openLoginWindow = (
   view.webContents.on('did-navigate-in-page', (_e, url) => onNavigate(url));
   // Links that want a new window (help pages, "create account") open in the same view.
   view.webContents.setWindowOpenHandler(({ url }) => {
-    if (url.startsWith('https://')) void view.webContents.loadURL(url);
+    if (url.startsWith('https://')) void view.webContents.loadURL(url).catch(() => {});
     return { action: 'deny' };
   });
 
   win.on('closed', () => {
-    if (current === win) current = null;
+    if (current === win) {
+      current = null;
+      currentView = null;
+    }
     if (!view.webContents.isDestroyed()) view.webContents.close();
   });
 
@@ -197,7 +208,7 @@ export const openLoginWindow = (
     win.show();
     win.focus();
   });
-  void view.webContents.loadURL(options.chooseAccount ? CHOOSE_ACCOUNT : SIGN_IN);
+  void view.webContents.loadURL(options.chooseAccount ? CHOOSE_ACCOUNT : SIGN_IN).catch(() => {});
 };
 
 /** Signs YouTube Music out inside Pear by removing Google and YouTube cookies from its session. */

@@ -50,9 +50,11 @@ export const register = (
     const { id } = ctx.req.param();
 
     const remoteAddress = getConnInfo(ctx).remote.address ?? '';
-    const isLocalRequest = ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(
-      remoteAddress,
-    );
+    // A web page open in a browser on this PC also connects from 127.0.0.1, but the browser
+    // always adds an Origin header to its requests. Desktop apps (Flow) send none.
+    const isLocalRequest =
+      ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(remoteAddress) &&
+      !ctx.req.header('origin');
 
     if (config.authorizedClients.includes(id)) {
       // SKIP CHECK

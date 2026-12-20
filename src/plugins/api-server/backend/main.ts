@@ -90,6 +90,14 @@ export const backend = createBackend<BackendType, APIServerConfig>({
       await next();
     });
 
+    // The account routes are for the desktop app only: never reachable from a web page.
+    const desktopOnly: MiddlewareHandler = async (ctx, next) => {
+      if (ctx.req.header('origin')) return ctx.body(null, 403);
+      return await next();
+    };
+    this.app.use(`/api/${API_VERSION}/account`, desktopOnly);
+    this.app.use(`/api/${API_VERSION}/account/*`, desktopOnly);
+
     // middlewares
     const jwtGuard: MiddlewareHandler = async (ctx, next) => {
       if (ctx.req.path.endsWith(`${API_VERSION}/ws`)) {
