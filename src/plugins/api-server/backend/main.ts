@@ -31,6 +31,10 @@ export const backend = createBackend<BackendType, APIServerConfig>({
   async start(ctx) {
     const config = await ctx.getConfig();
 
+    // Remember what the server was started with: otherwise the first config change of any kind
+    // (e.g. the first authorized client being saved) restarts the server while it is still starting,
+    // and the second listen fails with EADDRINUSE.
+    this.oldConfig = config;
     this.init(ctx);
     registerCallback((songInfo) => {
       this.songInfo = songInfo;
