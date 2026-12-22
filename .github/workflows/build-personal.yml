@@ -40,8 +40,23 @@ jobs:
       - name: Build
         run: pnpm build
 
+      # The run number goes into the exe's file version (3.12.1.N): Flow reads it to tell whether
+      # the installed Pear is older than the newest release and updates it.
       - name: Package (NSIS installer, x64)
-        run: pnpm electron-builder --win nsis:x64 -p never
+        shell: pwsh
+        run: |
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          pnpm electron-builder --win nsis:x64 -p never "-c.buildVersion=$version.${{ github.run_number }}" "-c.buildNumber=${{ github.run_number }}"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Check the build number in the exe
+        shell: pwsh
+        run: |
+          $exe = Get-Item "pack/win-unpacked/YouTube Music.exe" -ErrorAction SilentlyContinue
+          if (-not $exe) { throw "pack/win-unpacked/YouTube Music.exe not found" }
+          $info = $exe.VersionInfo
+          "$($exe.Name): FileVersion $($info.FileMajorPart).$($info.FileMinorPart).$($info.FileBuildPart).$($info.FilePrivatePart)"
+          if ($info.FilePrivatePart -ne ${{ github.run_number }}) { throw "file version does not carry the run number" }
 
       - name: Publish release (Flow's installer fetches the latest one)
         if: github.event_name == 'push'
