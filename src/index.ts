@@ -884,7 +884,9 @@ app.whenReady().then(async () => {
     forceQuit = true;
   });
 
-  if (is.macOS() || config.get('options.tray')) {
+  // Personal build: Flow runs this app in the background, so closing the window only hides it
+  // (Flow starts and quits it). Otherwise closing the window would stop the music and Flow's connection.
+  if (is.macOS() || config.get('options.tray') || isPersonalBuild) {
     mainWindow.on('close', (event) => {
       // Hide the window instead of quitting (quit is available in tray options)
       if (!forceQuit) {
